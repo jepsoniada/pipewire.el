@@ -36,6 +36,16 @@
         (funcall (##let-alist %1 .info.params.Props))
         (seq-some (##let-alist %1 .channelVolumes))))))
 
+(defun pw--get-sink-muted (longid)
+  (cl-macrolet ((name (%) `(alist-get 'node.name ,%)))
+    (cl-letf ((type "PipeWire:Interface:Node"))
+      (thread-last
+        (pw--dump)
+        (seq-filter (##let-alist %1 (equal .type type)))
+        (seq-find (##let-alist %1 (equal (name .info.props) longid)))
+        (funcall (##let-alist %1 .info.params.Props))
+        (seq-some (##let-alist %1 .mute))))))
+
 (defun pw--get-sink-name (longid)
   (cl-macrolet ((name (%) `(alist-get 'node.name ,%)))
     (cl-letf ((type "PipeWire:Interface:Node"))
@@ -66,17 +76,20 @@
         (seq-find (##let-alist %1 (equal (name .info.props) longid)))
         (funcall (##let-alist %1 (device .info.props)))))))
 
-(transient-define-prefix pw--info ()
-  [ :setup-children
-    (lambda (_)
-      (transient-parse-suffixes
-       'pipewire
-       ;; '((:info "nothing here" :face shadow :format " %d"))
-       (let ((sink (pw--get-default-sink)))
-         (vector (pw--get-sink-name sink)
-                 (format "Voluem: %d%%"
-                         (pw--qubic-to-percent
-                          (elt (pw--get-sink-volume sink) 0)))))))])
+(defun pw--info ()
+  (let ((sink (pw--get-default-sink)))
+    (mapconcat
+     (##vconcat %1 "\n")
+     (list (pw--get-sink-name sink)
+           (format "Volume: %d%%, Muted: %s"
+                   (pw--qubic-to-percent
+                    (elt (pw--get-sink-volume sink) 0))
+                   (let ((muted (pw--get-sink-muted sink)))
+                     (pcase muted
+                       (:false "false")
+                       (t "true")
+                       (_ "unknown")))))
+     "")))
 
 (defun pw--set-param (id field json-obj)
   (call-process
@@ -175,14 +188,14 @@
 
 ;;;###autoload
 (transient-define-prefix pipewire ()
-  pw--info
-  [ ("n" "up volume" pw-up-volume)
-    ("p" "down volume" pw-down-volume)
-    ("m" "mute" pw-mute)
-    ("u" "unmute" pw-unmute)]
+  [ :description pw--info
+    ("n" "up volume" pw-up-volume :transient t)
+    ("p" "down volume" pw-down-volume :transient t)
+    ("m" "mute" pw-mute :transient t)
+    ("u" "unmute" pw-unmute :transient t)]
   [ ("q" "quit" transient-quit-all)]
   (interactive)
   (unless (and (eshell-search-path "pw-cli")
                (eshell-search-path "pw-dump"))
-    (error "lmao no pw"))
+    (error "no pw"))
   (transient-setup 'pipewire))
