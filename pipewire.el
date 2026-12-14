@@ -131,16 +131,24 @@
         (funcall (##let-alist %1 .info.params.Props))
         (seq-find (##let-alist %1 .channelVolumes))))))
 
+(defun pw--delta-volume--map (delta %1) 
+  (let ((comp (if (>= 0 delta) 0 100))
+        (fn (if (>= 0 delta) #'max #'min)))
+    (pw--percent-to-qubic 
+     (funcall fn
+              (+ (pw--qubic-to-percent %1)
+                 delta)
+              comp))))
+
 (defun pw--delta-volume (delta)
   (let* ((sink (pw--get-default-sink))
          (id (pw--get-sink-device-id sink))
          (volume (pw--get-sink-volume sink))
-         (new-volume (seq-into (seq-map
-                                (##pw--percent-to-qubic 
-                                 (+ (pw--qubic-to-percent %1)
-                                    delta))
-                                volume)
-                               'vector))
+         ( new-volume
+           (seq-into (seq-map
+                      (##pw--delta-volume--map delta %1)
+                      volume)
+                     'vector))
          (json-obj `((props . ((channelVolumes . ,new-volume))))))
     (pw--set-param id
                    "Route"
@@ -155,14 +163,14 @@
   (interactive)
   (pw--delta-volume (- pw-volume-delta)))
 
-(defun pw--recurse (v1 v2)
+(defun pw--map-merge--recurse (v1 v2)
   (if (and (mapp v1) (json-alist-p v1) (mapp v2) (json-alist-p v2))
     (pw--map-merge v1 v2)
     v2))
 
 (defun pw--map-merge (&rest maps)
   (apply #'map-merge-with 'alist
-         #'pw--recurse
+         #'pw--map-merge--recurse
          maps))
 
 ;;;###autoload
