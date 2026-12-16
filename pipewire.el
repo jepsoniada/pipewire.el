@@ -195,7 +195,21 @@
     ("u" "unmute" pw-unmute :transient t)]
   [ ("q" "quit" transient-quit-all)]
   (interactive)
-  (unless (and (eshell-search-path "pw-cli")
-               (eshell-search-path "pw-dump"))
-    (error "no pw"))
+  (thread-last
+    (list "pw-cli" "pw-dump")
+    (seq-map (##cons (eshell-search-path %1) %1))
+    (seq-map (##unless (car %1) (cdr %1)))
+    (seq-filter #'identity)
+    (funcall (##when %1
+                     (error (format
+                             "clouldn't find in path: %s"
+                             (pcase %1
+                               ( `(,a) (format "%s" a))
+                               ( `(,a ,b . ,rest)
+                                 (mapconcat
+                                  (##format "%s" %1)
+                                  (nconc rest
+                                         (list (format "%s and %s"
+                                                       a b)))
+                                  ", "))))))))
   (transient-setup 'pipewire))
