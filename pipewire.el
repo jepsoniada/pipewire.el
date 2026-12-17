@@ -15,44 +15,47 @@
     (json-parse-buffer :object-type 'alist)))
 
 (defun pw--get-default-sink ()
-  (cl-macrolet ((name (%) `(alist-get 'metadata.name ,%)))
-    (cl-letf (( key "default.audio.sink")
-              ( type "PipeWire:Interface:Metadata"))
+  (cl-macrolet ((meta (%) `(alist-get 'metadata.name ,%))
+                (node (%) `(alist-get 'node.name ,%)))
+    (cl-letf (( dump (pw--dump))
+              ( key "default.audio.sink")
+              ( m-type "PipeWire:Interface:Metadata")
+              ( n-type "PipeWire:Interface:Node")
+              ( longid nil))
       (thread-last
-        (pw--dump)
-        (seq-filter (##let-alist %1 (equal .type type)))
-        (seq-find (##let-alist %1 (equal (name .props) "default")))
+        dump
+        (seq-filter (##let-alist %1 (equal .type m-type)))
+        (seq-find (##let-alist %1 (equal (meta .props) "default")))
         (funcall (##let-alist %1 .metadata))
         (seq-find (##let-alist %1 (equal .key key)))
-        (funcall (##let-alist %1 .value.name))))))
+        (funcall (##let-alist %1 .value.name))
+        (setf longid))
+      (thread-last
+        dump
+        (seq-filter (##let-alist %1 (equal .type n-type)))
+        (seq-find (##let-alist %1 (equal (node .info.props) longid)))))))
 
-(defun pw--get-sink-volume (longid)
+(defun pw--get-sink-volume (sink)
   (cl-macrolet ((name (%) `(alist-get 'node.name ,%)))
     (cl-letf ((type "PipeWire:Interface:Node"))
       (thread-last
-        (pw--dump)
-        (seq-filter (##let-alist %1 (equal .type type)))
-        (seq-find (##let-alist %1 (equal (name .info.props) longid)))
+        sink
         (funcall (##let-alist %1 .info.params.Props))
         (seq-some (##let-alist %1 .channelVolumes))))))
 
-(defun pw--get-sink-muted (longid)
+(defun pw--get-sink-muted (sink)
   (cl-macrolet ((name (%) `(alist-get 'node.name ,%)))
     (cl-letf ((type "PipeWire:Interface:Node"))
       (thread-last
-        (pw--dump)
-        (seq-filter (##let-alist %1 (equal .type type)))
-        (seq-find (##let-alist %1 (equal (name .info.props) longid)))
+        sink
         (funcall (##let-alist %1 .info.params.Props))
         (seq-some (##let-alist %1 .mute))))))
 
-(defun pw--get-sink-name (longid)
+(defun pw--get-sink-name (sink)
   (cl-macrolet ((name (%) `(alist-get 'node.name ,%)))
     (cl-letf ((type "PipeWire:Interface:Node"))
       (thread-last
-        (pw--dump)
-        (seq-filter (##let-alist %1 (equal .type type)))
-        (seq-find (##let-alist %1 (equal (name .info.props) longid)))
+        sink
         (funcall (##let-alist %1 .info.props))
         (alist-get 'node.description)))))
 
@@ -66,14 +69,12 @@
     (/ (float percent) 100.0)
     (expt 3.0)))
 
-(defun pw--get-sink-device-id (longid)
+(defun pw--get-sink-device-id (sink)
   (cl-macrolet ((name (%) `(alist-get 'node.name ,%))
                 (device (%) `(alist-get 'device.id ,%)))
     (cl-letf ((type "PipeWire:Interface:Node"))
       (thread-last
-        (pw--dump)
-        (seq-filter (##let-alist %1 (equal .type type)))
-        (seq-find (##let-alist %1 (equal (name .info.props) longid)))
+        sink
         (funcall (##let-alist %1 (device .info.props)))))))
 
 (defun pw--info ()
