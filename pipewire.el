@@ -188,3 +188,5 @@
                                                        a b)))
                                   ", "))))))))
   (transient-setup 'pipewire))
+
+(provide 'pipewire)
