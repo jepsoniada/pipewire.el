@@ -1,6 +1,6 @@
 ;;; pipewire.el --- -*- lexical-binding:t -*-
 ;; Package-Version: 1
-;; Package-Requires: ((emacs "31.0.1") (transient "20261113.1458"))
+;; Package-Requires: ((emacs "31.0.1") (transient "20261113.1458") (llama "20250314.2009)
 
 (require 'transient)
 (require 'esh-ext)
